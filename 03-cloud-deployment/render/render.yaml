@@ -16,7 +16,7 @@ services:
     plan: free                # free | starter | standard | pro
 
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
 
     healthCheckPath: /health   # Render check path này
 

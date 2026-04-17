@@ -399,6 +399,38 @@ cd ../render
 7. Deploy!
 
 **Nhiệm vụ:** So sánh `render.yaml` với `railway.toml`. Khác nhau gì?
+## 🔍 So sánh `render.yaml` vs `railway.toml`
+
+| Feature | Render (`render.yaml`) | Railway (`railway.toml`) | Tại sao quan trọng? |
+|--------|------------------------|---------------------------|---------------------|
+| Config style | YAML (Infrastructure-as-Code) | TOML (Deployment config) | Render mô tả toàn bộ infra, Railway chủ yếu config runtime |
+| Infrastructure | Có thể khai báo nhiều services (web, redis, db) | Không khai báo infra đầy đủ (chỉ app) | Render giống mini Terraform |
+| Service definition | `type: web`, `type: redis` | Không có (Railway tạo service qua UI/CLI) | Render quản lý multi-service tốt hơn |
+| Build system | `buildCommand` rõ ràng | `builder = NIXPACKS` (auto-detect) | Railway đơn giản hơn, ít control hơn |
+| Start command | `startCommand` | `startCommand` | Cả hai đều cần để chạy app |
+| Health check | `healthCheckPath` | `healthcheckPath` + timeout | Đảm bảo app luôn sống |
+| Environment variables | Khai báo trong YAML (`envVars`) | Set qua CLI / Dashboard | Render cho phép config trực tiếp trong file |
+| Secrets management | `sync: false`, `generateValue: true` | CLI: `railway variables set` | Cách quản lý secrets khác nhau |
+| Auto deploy | `autoDeploy: true` (gắn GitHub) | Tự động khi push (mặc định) | CI/CD behavior |
+| Region | Có (`region: singapore`) | Không explicit | Render cho phép chọn region rõ |
+| Scaling / plan | `plan: free / pro` | Không config trong file | Render control resource tốt hơn |
+| Redis / DB | Khai báo trực tiếp trong file | Phải add qua UI | Render quản lý full stack |
+| Security (IP allow list) | Bắt buộc (`ipAllowList`) | Không cần config trong file | Render enforce security rõ ràng |
+| Restart policy | Không explicit | Có (`restartPolicyType`) | Railway linh hoạt hơn về runtime behavior |
+| Multi-service orchestration | Có (web + redis) | Hạn chế | Render gần giống Docker Compose |
+
+### Render
+- Full Infrastructure-as-Code
+- Quản lý nhiều service (web, redis, db)
+- Control cao (region, plan, security)
+- Phức tạp hơn
+
+### Railway
+- Tập trung deploy app nhanh
+- Config đơn giản
+- Ít phải nghĩ về infra
+- Ít control hơn
+
 
 ###  Exercise 3.3: (Optional) GCP Cloud Run (15 phút)
 
