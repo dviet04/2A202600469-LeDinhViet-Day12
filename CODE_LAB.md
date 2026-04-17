@@ -78,6 +78,16 @@ Tìm:
 
 </details>
 
+Answer:
+1. Hardcode secrets: Lộ OPENAI_API_KEY và DATABASE_URL
+2. Không có config Management: Dùng biến global thay vì dùng .env
+3. Logging sai cách: Dùng print thay vì dùng logging framework. Thêm vào đấy là log cả API KEY
+4. Debug mode bật trong Production
+5. Blinding chỉ localhost: không deploy được, không truy cập từ bên ngoài được
+6. Hardcoded Port: không deploy được, không thay đổi port được
+7. Thiếu Health Check Endpoint: không biết được app có hoạt động không
+8. Thiếu Signal Handler: không xử lý được tín hiệu dừng, app sẽ bị tắt đột ngột khi 
+
 ###  Exercise 1.2: Chạy basic version
 
 ```bash
@@ -112,12 +122,31 @@ python app.py
 | Logging | print() | JSON | ... |
 | Shutdown | Đột ngột | Graceful | ... |
 
+| Feature | Basic | Advanced | Tại sao quan trọng? |
+|---------|-------|----------|---------------------|
+| Config | Hardcode (API key, DB URL trong code) | Environment variables (`settings`) | Tránh lộ secrets, dễ deploy nhiều môi trường |
+| Health check | Không có | `/health`, `/ready` endpoints | Platform cần để restart & load balancing |
+| Logging | `print()` | Structured JSON logging | Dễ monitor, parse log (Datadog, ELK) |
+| Shutdown | Đột ngột (kill process) | Graceful shutdown (lifespan + SIGTERM) | Tránh mất request đang xử lý |
+| Host binding | `localhost` | `0.0.0.0` | Cho phép container/cloud truy cập |
+| Port | Hardcoded (8000) | Env var (`PORT`) | Tương thích Railway/Render |
+| Debug mode | Luôn bật (`DEBUG=True`, reload=True) | Chỉ bật khi dev | Tránh lộ thông tin & giảm overhead |
+| Input validation | Không validate | Check request body (`question`) | Tránh lỗi & bảo mật |
+| Error handling | Không có | Trả HTTPException chuẩn | API ổn định hơn |
+| CORS | Không có | Configurable CORS middleware | Cho phép frontend gọi API |
+| Lifecycle | Không có | `lifespan` (startup/shutdown) | Quản lý tài nguyên tốt hơn |
+| Readiness | Không có | `/ready` endpoint | Load balancer biết khi nào nhận traffic |
+| Metrics | Không có | `/metrics` endpoint | Monitoring & observability |
+| Security logging | Log cả API key | Không log secrets | Tránh leak thông tin nhạy cảm |
+| Deployment readiness | Chỉ chạy local | Ready cho Docker & Cloud | Scale và deploy được |
+| Structure | Single file đơn giản | Có config module + clean structure | Dễ maintain & mở rộng |
+
 ###  Checkpoint 1
 
-- [ ] Hiểu tại sao hardcode secrets là nguy hiểm
-- [ ] Biết cách dùng environment variables
-- [ ] Hiểu vai trò của health check endpoint
-- [ ] Biết graceful shutdown là gì
+- [v] Hiểu tại sao hardcode secrets là nguy hiểm
+- [v] Biết cách dùng environment variables
+- [v] Hiểu vai trò của health check endpoint
+- [v] Biết graceful shutdown là gì
 
 ---
 
@@ -144,9 +173,36 @@ cd ../../02-docker/develop
 **Nhiệm vụ:** Đọc `Dockerfile` và trả lời:
 
 1. Base image là gì?
+- Base image được sử dụng:
+  - Stage 1 (builder): `python:3.11-slim`
+  - Stage 2 (runtime): `python:3.11-slim`
+
+Đây là image Python nhẹ (slim), đã loại bỏ các package không cần thiết.
+Ý nghĩa:
+- Giảm kích thước image
+- Giảm attack surface (bảo mật tốt hơn)
+- Vẫn đủ để chạy Python app
+
 2. Working directory là gì?
+Thư mục này làm việc bên trong container là /app
+Ý nghĩa:
+- Tất cả lệnh (COPY, RUN, CMD...) sẽ chạy trong /app
+- Giúp tổ chức code rõ ràng
+- Tránh phải dùng đường dẫn dài
+
 3. Tại sao COPY requirements.txt trước?
+Đây là kỹ thuật Docker layer caching
+Lý do:
+- Docker cache từng layer
+- Nếu requirements.txt KHÔNG thay đổi → không cần cài lại dependencies
+- Chỉ rebuild khi file này thay đổi
+Lợi ích:
+- Build nhanh hơn rất nhiều
+- Tiết kiệm thời gian CI/CD
+
 4. CMD vs ENTRYPOINT khác nhau thế nào?
+- Lệnh CMD là lệnh mặc định sẽ chạy khi container được start, có thể override khi chạy
+- Lệnh ENTRYPOINT là lệnh sẽ được thực thi đầu tiên, luôn chạy được(khó override hơn) dùng để cố định hành vi container
 
 ###  Exercise 2.2: Build và run
 
@@ -164,6 +220,7 @@ curl http://localhost:8000/ask -X POST \
 ```
 
 **Quan sát:** Image size là bao nhiêu?
+Image size: 424MB
 ```bash
 docker images my-agent:develop
 ```
@@ -176,14 +233,28 @@ cd ../production
 
 **Nhiệm vụ:** Đọc `Dockerfile` và tìm:
 - Stage 1 làm gì?
+  Stage 1 là giai đoạn build image, trong đó cài đặt các dependencies cần thiết.
 - Stage 2 làm gì?
+  Stage 2 là giai đoạn runtime, trong đó copy các artifacts từ stage 1 và chạy ứng dụng.
 - Tại sao image nhỏ hơn?
+  Image nhỏ hơn vì loại bỏ các build tools, caches và dependencies không cần thiết.
 
-Build và so sánh:
+Build và so sánh:  
 ```bash
 docker build -t my-agent:advanced .
 docker images | grep my-agent
 ```
+
+| Image | Disk Usage | Content Size |
+|------|-----------|-------------|
+| my-agent:develop | 1.66 GB | 424 MB |
+| my-agent:advanced | 236 MB | 56.6 MB |
+
+- Advanced image nhỏ hơn rất nhiều so với develop:
+  - Disk usage: giảm từ 1.66GB → 236MB (~7x smaller)
+  - Content size: giảm từ 424MB → 56.6MB (~7.5x smaller)
+
+
 
 ###  Exercise 2.4: Docker Compose stack
 
@@ -192,6 +263,33 @@ docker images | grep my-agent
 ```bash
 docker compose up
 ```
+## Architecture Diagram
+
+                ┌─────────────┐
+                │   Client    │
+                │ (Browser /  │
+                │   curl)     │
+                └──────┬──────┘
+                       │ HTTP
+                       ▼
+              ┌─────────────────┐
+              │     Nginx       │
+              │ Reverse Proxy   │
+              │ Load Balancer   │
+              └──────┬──────────┘
+                     │
+                     ▼
+                ┌────────┐
+                │ Agent  │
+                │ (API)  │
+                └────┬───┘
+                     │
+        ┌────────────┴────────────┐
+        ▼                         ▼
+   ┌──────────┐           ┌──────────┐
+   │  Redis   │           │  Qdrant  │
+   │ (Cache)  │           │ (Vector) │
+   └──────────┘           └──────────┘
 
 Services nào được start? Chúng communicate thế nào?
 
@@ -208,10 +306,10 @@ curl http://localhost/ask -X POST \
 
 ###  Checkpoint 2
 
-- [ ] Hiểu cấu trúc Dockerfile
-- [ ] Biết lợi ích của multi-stage builds
-- [ ] Hiểu Docker Compose orchestration
-- [ ] Biết cách debug container (`docker logs`, `docker exec`)
+- [v] Hiểu cấu trúc Dockerfile
+- [v] Biết lợi ích của multi-stage builds
+- [v] Hiểu Docker Compose orchestration
+- [v] Biết cách debug container (`docker logs`, `docker exec`)
 
 ---
 
@@ -271,7 +369,8 @@ railway domain
 ```
 
 **Nhiệm vụ:** Test public URL với curl hoặc Postman.
-
+Test oke. domain của tôi là:
+https://vinailab12-production.up.railway.app
 Test:
 ```bash
 # Health check

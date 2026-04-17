@@ -21,8 +21,10 @@ services:
   # ──────────────────────────────────────
   agent:
     build:
-      context: .
-      dockerfile: Dockerfile
+      # context: .
+      # dockerfile: Dockerfile
+      context: ../..
+      dockerfile: 02-docker/production/Dockerfile
       target: runtime          # chỉ build stage "runtime", không build "builder"
     environment:
       - ENVIRONMENT=staging
@@ -34,17 +36,19 @@ services:
     env_file:
       - .env.local              # secrets riêng, trong .gitignore
     depends_on:
-      redis:
-        condition: service_healthy
-      qdrant:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c",
-             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
+      - redis
+      - qdrant
+    #   redis:
+    #     condition: service_healthy
+    #   qdrant:
+    #     condition: service_healthy
+    # healthcheck:
+    #   test: ["CMD", "python", "-c",
+    #          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      # interval: 30s
+      # timeout: 10s
+      # retries: 3
+      # start_period: 10s
     restart: unless-stopped
     # Không expose port trực tiếp — dùng qua Nginx
     networks:
@@ -73,11 +77,11 @@ services:
     image: qdrant/qdrant:v1.9.0
     volumes:
       - qdrant_data:/qdrant/storage
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:6333/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
+    # healthcheck:
+    #   test: ["CMD", "curl", "-f", "http://localhost:6333/health"]
+    #   interval: 15s
+    #   timeout: 5s
+    #   retries: 3
     networks:
       - internal
 
